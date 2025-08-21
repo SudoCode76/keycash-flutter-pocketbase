@@ -1,23 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum ThemeMode { light, dark, system }
+// Cambiar el nombre del enum para evitar conflicto
+enum AppThemeMode { light, dark, system }
 
 class ThemeProvider with ChangeNotifier {
-  ThemeMode _themeMode = ThemeMode.system;
+  AppThemeMode _themeMode = AppThemeMode.system;
   bool _isLoading = true;
 
-  ThemeMode get themeMode => _themeMode;
+  AppThemeMode get themeMode => _themeMode;
   bool get isLoading => _isLoading;
 
   // Determinar el brightness actual
   Brightness getCurrentBrightness(BuildContext context) {
     switch (_themeMode) {
-      case ThemeMode.light:
+      case AppThemeMode.light:
         return Brightness.light;
-      case ThemeMode.dark:
+      case AppThemeMode.dark:
         return Brightness.dark;
-      case ThemeMode.system:
+      case AppThemeMode.system:
         return MediaQuery.of(context).platformBrightness;
     }
   }
@@ -30,16 +31,16 @@ class ThemeProvider with ChangeNotifier {
 
       switch (savedTheme) {
         case 'light':
-          _themeMode = ThemeMode.light;
+          _themeMode = AppThemeMode.light;
           break;
         case 'dark':
-          _themeMode = ThemeMode.dark;
+          _themeMode = AppThemeMode.dark;
           break;
         default:
-          _themeMode = ThemeMode.system;
+          _themeMode = AppThemeMode.system;
       }
     } catch (e) {
-      _themeMode = ThemeMode.system;
+      _themeMode = AppThemeMode.system;
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -47,7 +48,7 @@ class ThemeProvider with ChangeNotifier {
   }
 
   // Cambiar tema
-  Future<void> setThemeMode(ThemeMode mode) async {
+  Future<void> setThemeMode(AppThemeMode mode) async {
     _themeMode = mode;
     notifyListeners();
 
@@ -55,13 +56,13 @@ class ThemeProvider with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       String modeString;
       switch (mode) {
-        case ThemeMode.light:
+        case AppThemeMode.light:
           modeString = 'light';
           break;
-        case ThemeMode.dark:
+        case AppThemeMode.dark:
           modeString = 'dark';
           break;
-        case ThemeMode.system:
+        case AppThemeMode.system:
           modeString = 'system';
           break;
       }
@@ -72,18 +73,30 @@ class ThemeProvider with ChangeNotifier {
   }
 
   // Métodos de conveniencia
-  bool get isLightMode => _themeMode == ThemeMode.light;
-  bool get isDarkMode => _themeMode == ThemeMode.dark;
-  bool get isSystemMode => _themeMode == ThemeMode.system;
+  bool get isLightMode => _themeMode == AppThemeMode.light;
+  bool get isDarkMode => _themeMode == AppThemeMode.dark;
+  bool get isSystemMode => _themeMode == AppThemeMode.system;
 
   String get themeModeString {
     switch (_themeMode) {
-      case ThemeMode.light:
+      case AppThemeMode.light:
         return 'Claro';
-      case ThemeMode.dark:
+      case AppThemeMode.dark:
         return 'Oscuro';
-      case ThemeMode.system:
+      case AppThemeMode.system:
         return 'Sistema';
+    }
+  }
+
+  // Método para convertir a ThemeMode de Flutter
+  ThemeMode get flutterThemeMode {
+    switch (_themeMode) {
+      case AppThemeMode.light:
+        return ThemeMode.light;
+      case AppThemeMode.dark:
+        return ThemeMode.dark;
+      case AppThemeMode.system:
+        return ThemeMode.system;
     }
   }
 }
