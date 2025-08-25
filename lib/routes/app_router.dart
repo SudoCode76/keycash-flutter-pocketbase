@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../presentation/pages/auth/splash_page.dart';
 import '../presentation/pages/auth/login_page.dart';
-import '../presentation/pages/home/home_page.dart';
+import '../presentation/widgets/main_navigation.dart';
 
 class AppRouter {
   static Route<dynamic> generateRoute(RouteSettings settings) {
@@ -19,8 +19,12 @@ class AppRouter {
         );
 
       case '/home':
+      // Extraer el índice si se pasa como argumento
+        final args = settings.arguments as Map<String, dynamic>?;
+        final initialIndex = args?['initialIndex'] as int? ?? 0;
+
         return MaterialPageRoute(
-          builder: (_) => const HomePage(),
+          builder: (_) => MainNavigation(initialIndex: initialIndex),
           settings: settings,
         );
 

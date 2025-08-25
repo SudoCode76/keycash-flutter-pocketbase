@@ -72,11 +72,26 @@ class PocketBaseService {
         throw Exception('Usuario no autenticado');
       }
 
-      // Usar los nombres de campo correctos según la API
+      print('=== DEBUG CATEGORÍAS ===');
+      print('Usuario actual ID: ${_pb.authStore.model?.id}');
+      print('Usuario actual data: ${_pb.authStore.model?.data}');
+
+      // Cambiar el filtro para usar el ID correcto del usuario autenticado
+      final userId = _pb.authStore.model?.id;
+      final filter = 'user_id = "$userId" && activo = true';
+
+      print('Filtro aplicado: $filter');
+
       final records = await _pb.collection('categorias').getFullList(
-        filter: 'user_id = "${_pb.authStore.model?.id}" && activo = true',
-        sort: 'nombre',
+        filter: filter,
+        sort: 'tipo,nombre',
       );
+
+      print('Categorías encontradas: ${records.length}');
+      for (var record in records) {
+        print('- ${record.data['nombre']} (${record.data['tipo']}) - user_id: ${record.data['user_id']}');
+      }
+
       return records;
     } catch (e) {
       print('Error al obtener categorías: $e');
@@ -95,14 +110,13 @@ class PocketBaseService {
         throw Exception('Usuario no autenticado');
       }
 
-      // Usar los nombres de campo correctos
       final body = <String, dynamic>{
         "nombre": nombre,
         "tipo": tipo,
         "color": color,
         "icono": icono,
-        "user_id": _pb.authStore.model?.id, // Cambiado de "usuario" a "user_id"
-        "activo": true, // Cambiado de "activa" a "activo"
+        "user_id": _pb.authStore.model?.id,
+        "activo": true,
       };
 
       final record = await _pb.collection('categorias').create(body: body);
@@ -117,16 +131,20 @@ class PocketBaseService {
   Future<List<RecordModel>> getTransacciones({
     String? mes, // Formato: "2025-01"
     String? tipo, // "ingreso" o "gasto"
+    String? fecha, // Formato: "2025-01-15"
   }) async {
     try {
       if (!isAuthenticated) {
         throw Exception('Usuario no autenticado');
       }
 
-      // Usar el nombre de campo correcto
       String filter = 'usuario_id = "${_pb.authStore.model?.id}"';
 
-      if (mes != null) {
+      if (fecha != null) {
+        // Filtro por fecha específica
+        filter += ' && fecha = "$fecha"';
+      } else if (mes != null) {
+        // Filtro por mes
         filter += ' && fecha >= "$mes-01" && fecha <= "$mes-31"';
       }
 
@@ -136,8 +154,8 @@ class PocketBaseService {
 
       final records = await _pb.collection('transacciones').getFullList(
         filter: filter,
-        sort: '-fecha',
-        expand: 'categoria_id', // Cambiado de 'categoria' a 'categoria_id'
+        sort: '-fecha,-created',
+        expand: 'categoria_id',
       );
       return records;
     } catch (e) {
@@ -158,20 +176,44 @@ class PocketBaseService {
         throw Exception('Usuario no autenticado');
       }
 
-      // Usar los nombres de campo correctos
+      // FORMATO CORREGIDO - Crear fecha al inicio del día seleccionado
+      final fechaCorregida = DateTime(fecha.year, fecha.month, fecha.day);
+      final fechaFormatted = fechaCorregida.toUtc().toIso8601String();
+
       final body = <String, dynamic>{
         "monto": monto,
         "descripcion": descripcion,
-        "fecha": fecha.toIso8601String().split('T')[0], // Solo fecha YYYY-MM-DD
+        "fecha": fechaFormatted, // Ahora envía fecha completa con hora
         "tipo": tipo,
-        "categoria_id": categoriaId, // Cambiado de "categoria" a "categoria_id"
-        "usuario_id": _pb.authStore.model?.id, // Cambiado de "usuario" a "usuario_id"
+        "categoria_id": categoriaId,
+        "usuario_id": _pb.authStore.model?.id,
       };
 
+      print('\n📤 === ENVIANDO TRANSACCIÓN A POCKETBASE ===');
+      print('URL: ${AppConstants.pocketbaseUrl}/api/collections/transacciones/records');
+      print('Fecha original seleccionada: $fecha');
+      print('Fecha corregida (inicio del día): $fechaCorregida');
+      print('Fecha formateada para BD: $fechaFormatted');
+      print('Body completo: $body');
+
       final record = await _pb.collection('transacciones').create(body: body);
+
+      print('✅ Respuesta exitosa de PocketBase:');
+      print('   ID creado: ${record.id}');
+      print('   Fecha guardada en BD: ${record.data['fecha']}');
+      print('   Monto: ${record.data['monto']}');
+      print('   Tipo: ${record.data['tipo']}');
+      print('   Descripción: ${record.data['descripcion']}');
+      print('================================================\n');
+
       return record;
     } catch (e) {
-      print('Error al crear transacción: $e');
+      print('❌ Error detallado al crear transacción:');
+      print('   Error: $e');
+      print('   Tipo de error: ${e.runtimeType}');
+      if (e.toString().contains('validation')) {
+        print('   ⚠️ Error de validación - revisar campos requeridos');
+      }
       throw Exception('Error al crear transacción: ${e.toString()}');
     }
   }
@@ -189,12 +231,15 @@ class PocketBaseService {
         throw Exception('Usuario no autenticado');
       }
 
+      final fechaCorregida = DateTime(fecha.year, fecha.month, fecha.day);
+      final fechaFormatted = fechaCorregida.toUtc().toIso8601String();
+
       final body = <String, dynamic>{
         "monto": monto,
         "descripcion": descripcion,
-        "fecha": fecha.toIso8601String().split('T')[0],
+        "fecha": fechaFormatted,
         "tipo": tipo,
-        "categoria_id": categoriaId, // Cambiado
+        "categoria_id": categoriaId,
       };
 
       final record = await _pb.collection('transacciones').update(id, body: body);
@@ -242,6 +287,149 @@ class PocketBaseService {
         'transacciones': transacciones,
       };
     } catch (e) {
+      throw Exception('Error al obtener resumen mensual: ${e.toString()}');
+    }
+  }
+
+  // Obtener transacciones de una fecha específica
+  Future<List<RecordModel>> getTransaccionesByDate(DateTime fecha) async {
+    try {
+      if (!isAuthenticated) {
+        throw Exception('Usuario no autenticado');
+      }
+
+      final fechaFormatted = fecha.toIso8601String().split('T')[0];
+
+      final records = await getTransacciones(fecha: fechaFormatted);
+
+      return records;
+    } catch (e) {
+      print('Error al obtener transacciones por fecha: $e');
+      throw Exception('Error al obtener transacciones por fecha: ${e.toString()}');
+    }
+  }
+
+  // Obtener estadísticas generales
+  Future<Map<String, dynamic>> getEstadisticasGenerales() async {
+    try {
+      if (!isAuthenticated) {
+        throw Exception('Usuario no autenticado');
+      }
+
+      final todasTransacciones = await _pb.collection('transacciones').getFullList(
+        filter: 'usuario_id = "${_pb.authStore.model?.id}"',
+        expand: 'categoria_id',
+      );
+
+      double totalIngresos = 0;
+      double totalGastos = 0;
+      int cantidadTransacciones = todasTransacciones.length;
+
+      for (final transaccion in todasTransacciones) {
+        final monto = transaccion.data['monto'] as num;
+        final tipo = transaccion.data['tipo'] as String;
+
+        if (tipo == 'ingreso') {
+          totalIngresos += monto.toDouble();
+        } else {
+          totalGastos += monto.toDouble();
+        }
+      }
+
+      return {
+        'totalIngresos': totalIngresos,
+        'totalGastos': totalGastos,
+        'balance': totalIngresos - totalGastos,
+        'cantidadTransacciones': cantidadTransacciones,
+        'promedioGastos': cantidadTransacciones > 0 ? totalGastos / cantidadTransacciones : 0,
+        'promedioIngresos': cantidadTransacciones > 0 ? totalIngresos / cantidadTransacciones : 0,
+      };
+    } catch (e) {
+      throw Exception('Error al obtener estadísticas: ${e.toString()}');
+    }
+  }
+
+
+
+
+  Future<Map<String, dynamic>> getResumenMensualCorregido(int year, int month) async {
+    try {
+      if (!isAuthenticated) {
+        throw Exception('Usuario no autenticado');
+      }
+
+      final userId = _pb.authStore.model?.id;
+
+      print('\n=== DEBUG RESUMEN MENSUAL CORREGIDO ===');
+      print('Usuario ID: $userId');
+      print('Año: $year, Mes: $month');
+
+      // MÉTODO 1: Obtener todas las transacciones del usuario
+      final filterBasico = 'usuario_id = "$userId"';
+      print('Filtro básico: $filterBasico');
+
+      final todasTransacciones = await _pb.collection('transacciones').getFullList(
+        filter: filterBasico,
+        sort: '-created',
+        expand: 'categoria_id',
+      );
+
+      print('Total transacciones usuario: ${todasTransacciones.length}');
+
+      // MÉTODO 2: Filtrar localmente por año y mes
+      final transaccionesMes = todasTransacciones.where((transaccion) {
+        final fechaBD = transaccion.data['fecha'] as String;
+        try {
+          final fechaParsed = DateTime.parse(fechaBD);
+          final coincideAno = fechaParsed.year == year;
+          final coincideMes = fechaParsed.month == month;
+
+          print('Fecha BD: $fechaBD -> Año: ${fechaParsed.year}, Mes: ${fechaParsed.month} | Coincide: ${coincideAno && coincideMes}');
+
+          return coincideAno && coincideMes;
+        } catch (e) {
+          print('Error parseando fecha: $fechaBD -> $e');
+          return false;
+        }
+      }).toList();
+
+      print('Transacciones del mes $month/$year: ${transaccionesMes.length}');
+
+      // Calcular totales
+      double totalIngresos = 0;
+      double totalGastos = 0;
+
+      for (final transaccion in transaccionesMes) {
+        final monto = (transaccion.data['monto'] as num).toDouble();
+        final tipo = transaccion.data['tipo'] as String;
+        final descripcion = transaccion.data['descripcion'] as String;
+
+        print('- $descripcion: Bs. $monto ($tipo)');
+
+        if (tipo == 'ingreso') {
+          totalIngresos += monto;
+        } else if (tipo == 'gasto') {
+          totalGastos += monto;
+        }
+      }
+
+      final balance = totalIngresos - totalGastos;
+
+      print('\n📊 RESULTADOS:');
+      print('Total ingresos: Bs. $totalIngresos');
+      print('Total gastos: Bs. $totalGastos');
+      print('Balance: Bs. $balance');
+      print('================================\n');
+
+      return {
+        'totalIngresos': totalIngresos,
+        'totalGastos': totalGastos,
+        'balance': balance,
+        'transacciones': transaccionesMes,
+        'cantidadTransacciones': transaccionesMes.length,
+      };
+    } catch (e) {
+      print('❌ Error en getResumenMensualCorregido: $e');
       throw Exception('Error al obtener resumen mensual: ${e.toString()}');
     }
   }
