@@ -276,5 +276,4 @@ class ReportsProvider with ChangeNotifier {
     notifyListeners();
     print('✅ Actualización forzada enviada');
   }
-
 }
