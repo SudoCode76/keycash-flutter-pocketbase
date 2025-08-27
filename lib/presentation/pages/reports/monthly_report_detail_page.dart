@@ -30,12 +30,8 @@ class _MonthlyReportDetailPageState extends State<MonthlyReportDetailPage> {
 
   Future<void> _loadReportData() async {
     final provider = context.read<ReportsProvider>();
-
-    // ✅ CORRECCIÓN PRINCIPAL: selectYear es void, no usar await
-    provider.selectYear(widget.year);
-
-    // selectMonth es async, sí usar await
-    await provider.selectMonth(widget.month);
+    provider.selectYear(widget.year); // selectYear es void
+    await provider.selectMonth(widget.month); // selectMonth es async
   }
 
   @override
@@ -70,8 +66,10 @@ class _MonthlyReportDetailPageState extends State<MonthlyReportDetailPage> {
       body: Consumer<ReportsProvider>(
         builder: (context, provider, child) {
           if (provider.isLoading) {
+            // IMPORTANTE: mainAxisSize para evitar overflow en pantallas pequeñas
             return const Center(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   CircularProgressIndicator(color: AppColors.primary),
@@ -696,6 +694,7 @@ class _MonthlyReportDetailPageState extends State<MonthlyReportDetailPage> {
         padding: const EdgeInsets.all(AppConstants.spacingLarge),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               padding: const EdgeInsets.all(32),
@@ -736,6 +735,7 @@ class _MonthlyReportDetailPageState extends State<MonthlyReportDetailPage> {
         padding: const EdgeInsets.all(AppConstants.spacingLarge),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               Icons.error_outline_rounded,
