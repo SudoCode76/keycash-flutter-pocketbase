@@ -17,13 +17,29 @@ class AuthProvider with ChangeNotifier {
 
   // Constructor
   AuthProvider() {
-    _checkAuthStatus();
+    _init();
   }
 
-  // Verificar estado de autenticación al inicializar
-  void _checkAuthStatus() {
-    if (_pocketBaseService.isAuthenticated) {
-      _currentUser = _pocketBaseService.currentUser;
+  Future<void> _init() async {
+    // Si hay auth persistido, intenta refrescar para extender la validez
+    await tryRefreshAuth();
+  }
+
+  // Intentar refrescar el token (si existe)
+  Future<void> tryRefreshAuth() async {
+    try {
+      if (_pocketBaseService.isAuthenticated) {
+        await _pocketBaseService.pb.collection('users').authRefresh();
+        _currentUser = _pocketBaseService.currentUser;
+      }
+    } catch (e) {
+      // Si falla el refresh (token expirado/invalidado), limpiar sesión
+      _pocketBaseService.signOut();
+      _currentUser = null;
+      if (kDebugMode) {
+        print('authRefresh falló: $e');
+      }
+    } finally {
       notifyListeners();
     }
   }

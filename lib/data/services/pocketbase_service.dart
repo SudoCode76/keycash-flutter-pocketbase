@@ -1,4 +1,5 @@
 import 'package:pocketbase/pocketbase.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_constants.dart';
 
 class PocketBaseService {
@@ -9,8 +10,22 @@ class PocketBaseService {
   late PocketBase _pb;
   PocketBase get pb => _pb;
 
-  void initialize() {
-    _pb = PocketBase(AppConstants.pocketbaseUrl);
+  // Inicialización asíncrona con persistencia del AuthStore
+  Future<void> initialize() async {
+    final prefs = await SharedPreferences.getInstance();
+    final initial = prefs.getString('pb_auth');
+
+    _pb = PocketBase(
+      AppConstants.pocketbaseUrl,
+      authStore: AsyncAuthStore(
+        // Guarda el estado de auth cada vez que cambia
+        save: (String data) async {
+          await prefs.setString('pb_auth', data);
+        },
+        // Carga inicial (si existe)
+        initial: initial,
+      ),
+    );
   }
 
   // Verificar si el usuario está autenticado
@@ -348,9 +363,6 @@ class PocketBaseService {
       throw Exception('Error al obtener estadísticas: ${e.toString()}');
     }
   }
-
-
-
 
   Future<Map<String, dynamic>> getResumenMensualCorregido(int year, int month) async {
     try {

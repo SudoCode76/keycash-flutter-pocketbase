@@ -47,16 +47,22 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
   }
 
   Future<void> _checkAuthAndNavigate() async {
+    // Que el splash se vea un instante
     await Future.delayed(const Duration(milliseconds: 2000));
 
-    if (mounted) {
-      final authProvider = context.read<AuthProvider>();
+    if (!mounted) return;
 
-      if (authProvider.isAuthenticated) {
-        Navigator.of(context).pushReplacementNamed('/home');
-      } else {
-        Navigator.of(context).pushReplacementNamed('/login');
-      }
+    final authProvider = context.read<AuthProvider>();
+
+    // Intenta refrescar token si existe (autologin)
+    await authProvider.tryRefreshAuth();
+
+    if (!mounted) return;
+
+    if (authProvider.isAuthenticated) {
+      Navigator.of(context).pushReplacementNamed('/home');
+    } else {
+      Navigator.of(context).pushReplacementNamed('/login');
     }
   }
 

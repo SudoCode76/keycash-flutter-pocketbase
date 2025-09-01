@@ -218,30 +218,44 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
                 _buildSummaryCards(provider),
                 const SizedBox(height: AppConstants.spacingLarge),
 
-                // Acciones rápidas CON NAVEGACIÓN REAL
+                // Acciones rápidas (solo Registrar y Reportes)
                 _buildQuickActions(),
                 const SizedBox(height: AppConstants.spacingLarge),
 
-                // Encabezado de transacciones
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Movimientos de Hoy',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    if (provider.transacciones.isNotEmpty)
-                      TextButton.icon(
-                        onPressed: () {
-                          // Navegar a la pestaña de reportes
-                          _navigateToTab(2);
-                        },
-                        icon: const Icon(Icons.arrow_forward, size: 16),
-                        label: const Text('Ver reportes'),
-                      ),
-                  ],
+                // Encabezado de transacciones (responsivo)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isNarrow = constraints.maxWidth < 360;
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Movimientos de Hoy',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (provider.transacciones.isNotEmpty)
+                          isNarrow
+                              ? IconButton(
+                            onPressed: () => _navigateToTab(2),
+                            icon: const Icon(Icons.arrow_forward),
+                            tooltip: 'Ver reportes',
+                          )
+                              : TextButton.icon(
+                            onPressed: () => _navigateToTab(2),
+                            icon: const Icon(Icons.arrow_forward, size: 16),
+                            label: const Text('Ver reportes'),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              minimumSize: const Size(0, 36),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: AppConstants.spacingSmall),
 
@@ -260,8 +274,6 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
       ),
     );
   }
-
-
 
   Widget _buildSummaryCards(TransactionProvider provider) {
     return Column(
@@ -420,55 +432,59 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
       elevation: 2,
       child: Padding(
         padding: const EdgeInsets.all(AppConstants.spacing),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Dos columnas fijas (Registrar y Reportes)
+            const columns = 2;
+            const spacing = AppConstants.spacingSmall;
+            final itemWidth =
+                (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.flash_on, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'Acciones Rápidas',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                Row(
+                  children: [
+                    const Icon(Icons.flash_on, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Acciones Rápidas',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppConstants.spacing),
+
+                // Solo dos acciones: Registrar y Reportes
+                Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    SizedBox(
+                      width: itemWidth,
+                      child: _buildQuickActionButton(
+                        icon: Icons.add_circle_outline,
+                        label: 'Registrar',
+                        color: AppColors.primary,
+                        onTap: () => _navigateToTab(1),
+                      ),
+                    ),
+                    SizedBox(
+                      width: itemWidth,
+                      child: _buildQuickActionButton(
+                        icon: Icons.analytics_outlined,
+                        label: 'Reportes',
+                        color: AppColors.info,
+                        onTap: () => _navigateToTab(2),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-            const SizedBox(height: AppConstants.spacing),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _buildQuickActionButton(
-                  icon: Icons.add_circle_outline,
-                  label: 'Registrar',
-                  color: AppColors.primary,
-                  onTap: () {
-                    // Navegar a la pestaña "Registrar" (índice 1)
-                    _navigateToTab(1);
-                  },
-                ),
-                _buildQuickActionButton(
-                  icon: Icons.analytics_outlined,
-                  label: 'Reportes',
-                  color: AppColors.info,
-                  onTap: () {
-                    // Navegar a la pestaña "Reportes" (índice 2)
-                    _navigateToTab(2);
-                  },
-                ),
-                _buildQuickActionButton(
-                  icon: Icons.category_outlined,
-                  label: 'Categorías',
-                  color: AppColors.secondary,
-                  onTap: () {
-                    // Navegar a la pestaña "Categorías" (índice 3)
-                    _navigateToTab(3);
-                  },
-                ),
-              ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -484,7 +500,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         decoration: BoxDecoration(
           color: color.withOpacity(0.1),
           borderRadius: BorderRadius.circular(12),
@@ -500,6 +516,8 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
             const SizedBox(height: 8),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: color,
                 fontSize: 13,
@@ -580,7 +598,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
       elevation: 2,
       child: Column(
         children: [
-          // Header de la lista - REMOVIDO: Texto "Últimos X movimientos"
+          // Header de la lista
           Container(
             padding: const EdgeInsets.all(AppConstants.spacing),
             decoration: BoxDecoration(
@@ -595,7 +613,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin 
                 Icon(Icons.history, color: AppColors.primary),
                 const SizedBox(width: AppConstants.spacingSmall),
                 Text(
-                  'Historial', // CAMBIADO: Solo "Historial"
+                  'Historial',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.bold,

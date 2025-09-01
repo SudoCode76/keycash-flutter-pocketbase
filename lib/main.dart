@@ -7,8 +7,11 @@ import 'presentation/providers/transaction_provider.dart';
 import 'presentation/providers/theme_provider.dart';
 import 'routes/app_router.dart';
 
-void main() {
-  PocketBaseService().initialize();
+Future<void> main() async {
+  // Requerido para usar SharedPreferences antes de runApp
+  WidgetsFlutterBinding.ensureInitialized();
+  // Inicializa PocketBase con persistencia de sesión
+  await PocketBaseService().initialize();
   runApp(const MyApp());
 }
 
@@ -30,7 +33,7 @@ class MyApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
-            themeMode: themeProvider.flutterThemeMode, // CORREGIDO
+            themeMode: themeProvider.flutterThemeMode,
             initialRoute: '/',
             onGenerateRoute: AppRouter.generateRoute,
           );

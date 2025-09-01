@@ -28,6 +28,15 @@ class AppRouter {
           settings: settings,
         );
 
+    // Nueva ruta directa para abrir la pestaña de Chat
+      case '/chat':
+        return MaterialPageRoute(
+          builder: (_) => const MainNavigation(
+            initialIndex: MainNavigation.chatTabIndex,
+          ),
+          settings: settings,
+        );
+
       default:
         return MaterialPageRoute(
           builder: (_) => const Scaffold(
